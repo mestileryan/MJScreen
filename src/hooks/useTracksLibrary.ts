@@ -100,6 +100,33 @@ export interface LibraryTrack {
 /** Ce qu’on faisait avant la redirection OAuth, repris au retour. */
 type OAuthContext = { action: 'connect' } | { action: 'open'; sourceId: number }
 
+interface CloudReturn {
+  resume: { kind: CloudKind; context: OAuthContext } | null
+  failure: UserMessage | null
+}
+
+/**
+ * Retour de connexion en cours de traitement. Le code du service ne sert qu’une fois,
+ * alors que React rejoue l’effet de démarrage en développement : les deux passages
+ * partagent donc le même échange, et celui qui aboutit l’efface.
+ */
+let cloudReturn: Promise<CloudReturn> | null = null
+
+/** Termine la connexion si l’URL courante est un retour de service. */
+async function completeCloudReturn(): Promise<CloudReturn> {
+  const pending = OAuthClient.pending(window.location.href, window.sessionStorage)
+  if (!pending) return { resume: null, failure: null }
+  try {
+    const context = await cloudAuthClient(pending.kind).complete<OAuthContext>(window.location.href)
+    return { resume: { kind: pending.kind, context }, failure: null }
+  } catch (error) {
+    return { resume: null, failure: describeError(error) }
+  } finally {
+    // L’URL ne doit pas garder le code : un rechargement le rejouerait.
+    window.history.replaceState(null, '', oauthRedirectUri())
+  }
+}
+
 /** Toutes les pistes des sources ouvertes, dans l’ordre des sources. */
 export function libraryTracks(sources: TracksSource[]): LibraryTrack[] {
   const all: LibraryTrack[] = []
@@ -292,6 +319,11 @@ export function useTracksLibrary({ enabled = true }: UseTracksLibraryOptions = {
       } catch (error) {
         if (error instanceof NotConnectedError || isStorageError(error, 'permission-denied')) {
           patchSource(id, { status: { step: 'needs-permission' } })
+          // Le jeton refusé est oublié : sinon « reconnecter » le réutiliserait sans repasser par le service.
+          if (source.kind !== 'local' && isStorageError(error, 'permission-denied')) {
+            cloudSignOut(source.kind)
+            setNotice({ tone: 'error', ...describeError(error) })
+          }
         } else {
           patchSource(id, { status: { step: 'error', error: describeError(error) } })
         }
@@ -304,7 +336,11 @@ export function useTracksLibrary({ enabled = true }: UseTracksLibraryOptions = {
   const finishCloudConnection = useCallback(
     async (kind: CloudKind) => {
       const probe = createCloudStorage(kind, CLOUD_LABELS[kind])
-      const account = await probe.account()
+      const account = await probe.account().catch(error => {
+        // Même raison que dans `openSource` : un jeton refusé ne doit pas resservir au prochain essai.
+        if (isStorageError(error, 'permission-denied')) cloudSignOut(kind)
+        throw error
+      })
       const existing = sourcesRef.current.find(s => s.kind === kind && s.account.id === account.id)
       if (existing) return openSource(existing.id)
       const row = await DB_AddCloudTracksSource(kind, account)
@@ -321,19 +357,8 @@ export function useTracksLibrary({ enabled = true }: UseTracksLibraryOptions = {
     let cancelled = false
     void (async () => {
       const localAvailable = isLocalFolderSupported()
-      let resume: { kind: CloudKind; context: OAuthContext } | null = null
-      let failure: UserMessage | null = null
-      const pending = OAuthClient.pending(window.location.href, window.sessionStorage)
-      if (pending) {
-        try {
-          const context = await cloudAuthClient(pending.kind).complete<OAuthContext>(window.location.href)
-          resume = { kind: pending.kind, context }
-        } catch (error) {
-          failure = describeError(error)
-        }
-        // L’URL ne doit pas garder le code : un rechargement le rejouerait.
-        window.history.replaceState(null, '', oauthRedirectUri())
-      }
+      cloudReturn ??= completeCloudReturn()
+      const { resume, failure } = await cloudReturn
 
       const stored = await DB_GetTracksSources().catch(() => [])
       if (cancelled) return
@@ -352,6 +377,7 @@ export function useTracksLibrary({ enabled = true }: UseTracksLibraryOptions = {
         }
       }
       if (cancelled) return
+      cloudReturn = null
       sourcesRef.current = sources
       setState({ step: 'ready', sources, localAvailable })
       if (failure) setNotice({ tone: 'error', ...failure })

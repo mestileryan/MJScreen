@@ -23,13 +23,26 @@ export async function cloudFetch(
 
 export async function storageErrorFromResponse(response: Response, path: string): Promise<StorageError> {
   const text = await response.text().catch(() => '')
-  const code: StorageErrorCode =
-    response.status === 404 ? 'not-found' : response.status === 401 || response.status === 403 ? 'permission-denied' : 'unknown'
+  // Google répond aussi 403 pour un quota ou un débit dépassé : se reconnecter n’y changerait rien.
+  const limited = response.status === 403 && /rateLimitExceeded|quotaExceeded/i.test(text)
+  const denied = response.status === 401 || (response.status === 403 && !limited)
+  const code: StorageErrorCode = response.status === 404 ? 'not-found' : denied ? 'permission-denied' : 'unknown'
+  const reason = serviceReason(text)
   const message =
     code === 'not-found'
       ? `Introuvable : « ${path} ».`
       : code === 'permission-denied'
-        ? 'Accès refusé par le service : reconnectez le compte.'
-        : `Le service a répondu ${response.status}.`
+        ? `Accès refusé par le service (${response.status})${reason}`
+        : `Le service a répondu ${response.status}${reason}`
   return new StorageError(code, path, message, { cause: text })
+}
+
+/** La raison donnée par le service (Google et Microsoft : `error.message`), pour les détails techniques. */
+function serviceReason(text: string): string {
+  try {
+    const message = (JSON.parse(text) as { error?: { message?: unknown } }).error?.message
+    return typeof message === 'string' && message ? ` : ${message}` : '.'
+  } catch {
+    return '.'
+  }
 }

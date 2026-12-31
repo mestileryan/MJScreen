@@ -1,3 +1,4 @@
+import { browserFetch } from './browserFetch'
 import type { CloudKind } from './CloudStorage'
 
 /**
@@ -83,7 +84,7 @@ export class OAuthClient {
     this.config = config
     this.store = options.store
     this.redirectUri = options.redirectUri
-    this.fetchFn = options.fetch ?? fetch
+    this.fetchFn = options.fetch ?? browserFetch
     this.now = options.now ?? Date.now
   }
 

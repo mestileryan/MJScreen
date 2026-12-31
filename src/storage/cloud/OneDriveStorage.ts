@@ -1,3 +1,4 @@
+import { browserFetch } from './browserFetch'
 import { joinPath, normalizePath, parentPath, pathSegments } from '@/lib/storagePath'
 import { StorageError, type ListOptions, type StorageEntry } from '../StorageProvider'
 import { cloudFetch } from './cloudFetch'
@@ -28,7 +29,7 @@ export class OneDriveStorage implements CloudStorage {
   /** Dossiers dont on sait qu’ils existent, pour ne pas les recréer à chaque envoi. */
   private readonly knownFolders = new Set<string>([''])
 
-  constructor(label: string, token: TokenProvider, fetchFn: typeof fetch = fetch) {
+  constructor(label: string, token: TokenProvider, fetchFn: typeof fetch = browserFetch) {
     this.label = label
     this.token = token
     this.fetchFn = fetchFn
@@ -74,7 +75,13 @@ export class OneDriveStorage implements CloudStorage {
 
   async read(path: string): Promise<Blob> {
     const normalized = normalizePath(path)
-    const response = await cloudFetch(this.token, this.fetchFn, `${itemUrl(normalized)}/content`, { path: normalized })
+    // Pas de `/content` : il redirige vers un autre domaine, ce que Microsoft exclut depuis une page web
+    // avec jeton. L’élément donne une adresse de téléchargement temporaire, qui s’ouvre sans jeton.
+    const item = await cloudFetch(this.token, this.fetchFn, itemUrl(normalized), { path: normalized })
+    const url = ((await item.json()) as { '@microsoft.graph.downloadUrl'?: string })['@microsoft.graph.downloadUrl']
+    if (!url) throw new StorageError('type-mismatch', normalized, `« ${normalized} » n’est pas un fichier téléchargeable.`)
+    const response = await this.fetchFn(url)
+    if (!response.ok) throw new StorageError('unknown', normalized, `Téléchargement refusé par OneDrive (${response.status}).`)
     return response.blob()
   }
 
@@ -85,22 +92,25 @@ export class OneDriveStorage implements CloudStorage {
   async write(path: string, data: Blob | string): Promise<void> {
     const normalized = normalizePath(path)
     const blob = typeof data === 'string' ? new Blob([data]) : data
-    await this.ensureFolder(parentPath(normalized))
+    const refused = await this.ensureFolder(parentPath(normalized))
     if (blob.size <= SIMPLE_UPLOAD_LIMIT) {
-      await cloudFetch(this.token, this.fetchFn, `${itemUrl(normalized)}/content`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: blob,
-        path: normalized,
-      })
+      await this.upload(
+        `${itemUrl(normalized)}/content`,
+        { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: blob, path: normalized },
+        refused,
+      )
       return
     }
-    const session = await cloudFetch(this.token, this.fetchFn, `${itemUrl(normalized)}/createUploadSession`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'replace' } }),
-      path: normalized,
-    })
+    const session = await this.upload(
+      `${itemUrl(normalized)}/createUploadSession`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'replace' } }),
+        path: normalized,
+      },
+      refused,
+    )
     const { uploadUrl } = (await session.json()) as { uploadUrl: string }
     for (let start = 0; start < blob.size; start += CHUNK) {
       const end = Math.min(start + CHUNK, blob.size)
@@ -134,22 +144,43 @@ export class OneDriveStorage implements CloudStorage {
     return { used: quota.used, total: quota.total }
   }
 
-  /** Graph ne crée pas les dossiers intermédiaires à l’envoi : on les crée un à un, en ignorant ceux qui existent. */
-  private async ensureFolder(path: string): Promise<void> {
-    if (this.knownFolders.has(path)) return
+  /**
+   * Crée les dossiers manquants, un à un. Retourne la raison si OneDrive refuse, sans lever :
+   * l’envoi par chemin complet peut créer lui-même les dossiers, on lui laisse sa chance.
+   */
+  private async ensureFolder(path: string): Promise<StorageError | null> {
+    if (this.knownFolders.has(path)) return null
     const parent = parentPath(path)
-    await this.ensureFolder(parent)
-    const name = pathSegments(path).pop()!
-    const response = await this.fetchFn(`${itemUrl(parent)}/children`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${await this.token()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
-    })
-    // 409 : le dossier existe déjà, c’est ce qu’on voulait.
-    if (!response.ok && response.status !== 409) {
-      throw new StorageError('unknown', path, `OneDrive n’a pas pu créer le dossier « ${path} » (${response.status}).`)
+    const refused = await this.ensureFolder(parent)
+    if (refused) return refused
+    try {
+      if (!(await this.stat(path))) {
+        // Par l’identifiant du parent, la forme documentée : OneDrive peut refuser `approot/children` (400).
+        const item = await cloudFetch(this.token, this.fetchFn, itemUrl(parent), { path: parent })
+        const { id } = (await item.json()) as { id: string }
+        await cloudFetch(this.token, this.fetchFn, `${GRAPH}/me/drive/items/${encodeURIComponent(id)}/children`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: pathSegments(path).pop()!, folder: {} }),
+          path,
+        })
+      }
+    } catch (error) {
+      if (!(error instanceof StorageError) || error.code === 'permission-denied') throw error
+      return error
     }
     this.knownFolders.add(path)
+    return null
+  }
+
+  /** Lance l’envoi ; en cas d’échec, l’erreur dit aussi pourquoi le dossier n’a pas pu être créé. */
+  private async upload(url: string, init: RequestInit & { path: string }, refused: StorageError | null): Promise<Response> {
+    try {
+      return await cloudFetch(this.token, this.fetchFn, url, init)
+    } catch (error) {
+      if (!refused || !(error instanceof StorageError)) throw error
+      throw new StorageError(error.code, error.path, `${error.message} Création du dossier : ${refused.message}`, { cause: error })
+    }
   }
 }
 

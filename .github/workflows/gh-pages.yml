@@ -27,6 +27,11 @@ jobs:
       # Génère le sprite d'icônes puis exporte le site statique dans ./out
       - name: Build project
         run: npm run build
+        # Identifiants OAuth publics (variables du dépôt) : un cloud sans identifiant reste grisé.
+        env:
+          NEXT_PUBLIC_DROPBOX_CLIENT_ID: ${{ vars.NEXT_PUBLIC_DROPBOX_CLIENT_ID }}
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+          NEXT_PUBLIC_ONEDRIVE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_ONEDRIVE_CLIENT_ID }}
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4

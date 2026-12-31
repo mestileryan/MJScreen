@@ -55,7 +55,7 @@ Les tests (`src/**/*.test.ts`) tournent sous Node : IndexedDB est imité par
 ## Bibliothèque de pistes
 
 **Expérimentale, masquée par défaut** : l'onglet, le sélecteur du « + » et la proposition de
-rangement n'apparaissent qu'après « Activer (expérimental) » dans la roue crantée (cookie
+rangement n'apparaissent qu'après « Activer » (badge « Expérimental ») dans la roue crantée (cookie
 `tracksLibraryEnabled`). L'adresse directe de la page reste accessible.
 
 Page autonome, servie sur `/MJScreen/trackslibrary/`. Une seule bibliothèque, faite de

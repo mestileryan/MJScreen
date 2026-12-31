@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { fileForTrack } from '@/lib/trackFile'
 import type { IndexedTrack } from '@/models/TracksLibraryIndex'
 import type { StorageProvider } from '@/storage/StorageProvider'
 
@@ -45,7 +46,7 @@ export function useTrackPreview() {
       const blob = await storage.read(track.path)
       // L’utilisateur a pu lancer une autre piste pendant la lecture du fichier.
       if (audio.current) return
-      const objectUrl = URL.createObjectURL(blob)
+      const objectUrl = URL.createObjectURL(fileForTrack(track, blob))
       const element = new Audio(objectUrl)
       element.volume = volume
       const sync = () =>

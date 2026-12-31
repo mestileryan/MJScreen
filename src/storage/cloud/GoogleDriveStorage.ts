@@ -1,3 +1,4 @@
+import { browserFetch } from './browserFetch'
 import { baseName, joinPath, normalizePath, parentPath, pathSegments } from '@/lib/storagePath'
 import { StorageError, type ListOptions, type StorageEntry } from '../StorageProvider'
 import { cloudFetch } from './cloudFetch'
@@ -31,7 +32,7 @@ export class GoogleDriveStorage implements CloudStorage {
   /** Chemin normalisé → identifiant Drive. La racine est résolue au premier usage. */
   private readonly ids = new Map<string, string>()
 
-  constructor(label: string, token: TokenProvider, fetchFn: typeof fetch = fetch) {
+  constructor(label: string, token: TokenProvider, fetchFn: typeof fetch = browserFetch) {
     this.label = label
     this.token = token
     this.fetchFn = fetchFn
@@ -40,6 +41,8 @@ export class GoogleDriveStorage implements CloudStorage {
   async list(path: string, { recursive = false }: ListOptions = {}): Promise<StorageEntry[]> {
     const dir = normalizePath(path)
     const id = await this.resolve(dir)
+    // Premier usage : le dossier MJScreen n’est créé qu’à la première écriture, la racine est donc vide.
+    if (!id && dir === '') return []
     if (!id) throw new StorageError('not-found', dir, `Dossier introuvable : « ${dir} ».`)
     const entries: StorageEntry[] = []
     const queue = [{ path: dir, id }]

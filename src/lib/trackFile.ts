@@ -23,6 +23,7 @@ export function fileForTrack(track: IndexedTrack, blob: Blob): File {
   const original = baseName(track.path)
   const dot = original.lastIndexOf('.')
   const extension = dot > 0 ? original.slice(dot) : ''
-  const type = blob.type || MIME_BY_EXTENSION[extension.slice(1).toLowerCase()] || 'audio/mpeg'
+  // Les clouds renvoient souvent `application/octet-stream`, que le jukebox ne prendrait pas pour de l’audio.
+  const type = (blob.type.startsWith('audio/') && blob.type) || MIME_BY_EXTENSION[extension.slice(1).toLowerCase()] || 'audio/mpeg'
   return new File([blob], `${track.name}${extension}`, { type, lastModified: track.lastModified })
 }

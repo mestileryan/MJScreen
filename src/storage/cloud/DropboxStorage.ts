@@ -1,3 +1,4 @@
+import { browserFetch } from './browserFetch'
 import { baseName, normalizePath } from '@/lib/storagePath'
 import { StorageError, type ListOptions, type StorageEntry } from '../StorageProvider'
 import type { CloudAccount, CloudQuota, CloudStorage, TokenProvider } from './CloudStorage'
@@ -25,7 +26,7 @@ export class DropboxStorage implements CloudStorage {
   private readonly token: TokenProvider
   private readonly fetchFn: typeof fetch
 
-  constructor(label: string, token: TokenProvider, fetchFn: typeof fetch = fetch) {
+  constructor(label: string, token: TokenProvider, fetchFn: typeof fetch = browserFetch) {
     this.label = label
     this.token = token
     this.fetchFn = fetchFn
@@ -140,7 +141,7 @@ export class DropboxStorage implements CloudStorage {
       throw new StorageError('not-found', path, `Introuvable : « ${path} ».`, { cause: text })
     }
     if (response.status === 401 || response.status === 403) {
-      throw new StorageError('permission-denied', path, 'Accès refusé par Dropbox : reconnectez le compte.', { cause: text })
+      throw new StorageError('permission-denied', path, `Accès refusé par Dropbox (${response.status}) : ${text.slice(0, 200)}`, { cause: text })
     }
     throw new StorageError('unknown', path, `Dropbox a répondu ${response.status}.`, { cause: text })
   }

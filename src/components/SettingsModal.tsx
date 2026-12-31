@@ -28,12 +28,15 @@ interface SettingsModalProps {
 /** Interrupteur libellé, pour les préférences d'affichage. */
 function Switch({
   label,
+  badge,
   checked,
   disabled = false,
   title,
   onChange,
 }: {
   label: string
+  /** Petite étiquette à côté du libellé, pour qualifier l’option. */
+  badge?: string
   checked: boolean
   /** Grisé, avec `title` pour dire pourquoi. */
   disabled?: boolean
@@ -45,7 +48,14 @@ function Switch({
       title={title}
       className={`flex items-center justify-between gap-3 text-sm text-gray-200 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
     >
-      <span>{label}</span>
+      <span className="flex items-center gap-2">
+        {label}
+        {badge && (
+          <span className="rounded-full border border-amber-500 bg-amber-500/20 px-2 py-0.5 text-xs font-medium text-gray-200">
+            {badge}
+          </span>
+        )}
+      </span>
       <button
         type="button"
         role="switch"
@@ -227,7 +237,8 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 Bibliothèque de pistes
               </p>
               <Switch
-                label="Activer (expérimental)"
+                label="Activer"
+                badge="Expérimental"
                 checked={libraryEnabled}
                 title="Affiche l’onglet Bibliothèque, et permet d’y choisir une piste avec le « + » du jukebox"
                 onChange={setLibraryEnabled}

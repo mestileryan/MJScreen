@@ -45,6 +45,14 @@ describe('GoogleDriveStorage', () => {
     expect(await (await storage.read('pistes/a.mp3')).text()).toBe('abc')
   })
 
+  it('voit une racine vide tant que le dossier MJScreen n’existe pas', async () => {
+    const { fetchFn, calls } = fakeFetch({ 'GET https://www.googleapis.com/drive/v3/files?q=': () => json({ files: [] }) })
+    const storage = new GoogleDriveStorage('x', token, fetchFn)
+    expect(await storage.list('', { recursive: true })).toEqual([])
+    await expect(storage.list('pistes')).rejects.toSatisfy(e => isStorageError(e, 'not-found'))
+    expect(calls.every(c => c.method === 'GET')).toBe(true)
+  })
+
   it('crée un nouveau fichier par une session d’envoi dans le bon dossier', async () => {
     const { fetchFn, calls } = drive()
     const storage = new GoogleDriveStorage('x', token, fetchFn)
