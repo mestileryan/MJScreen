@@ -84,7 +84,7 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const { layoutWidth, setLayoutWidth, lightMode, setLightMode } = useDisplayPrefs()
-  const { offerToLibrary, setOfferToLibrary } = useLibraryPrefs()
+  const { libraryEnabled, setLibraryEnabled, offerToLibrary, setOfferToLibrary } = useLibraryPrefs()
   // Y a-t-il au moins une source branchée ? Lu à l'ouverture de la modale.
   const [hasSources, setHasSources] = useState(false)
   useEffect(() => {
@@ -219,19 +219,31 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               </label>
             </div>
 
-            {/* Lien avec la bibliothèque de pistes. L'option n'a de sens qu'avec une
-                source branchée : sinon elle reste grisée, et dit pourquoi. */}
+            {/* Bibliothèque de pistes, expérimentale : à activer d'abord. Proposer d'y ranger
+                les imports n'a de sens qu'avec une source branchée : sinon l'option reste
+                grisée, et dit pourquoi. */}
             <div className="mb-5 flex flex-col gap-2 border-b border-gray-700 pb-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
                 Bibliothèque de pistes
               </p>
               <Switch
-                label="Proposer d'y ranger les pistes importées"
-                checked={offerToLibrary && hasSources}
-                disabled={!hasSources}
-                title={hasSources ? 'À chaque import dans le jukebox, propose d’ajouter la piste à la bibliothèque si elle n’y est pas déjà' : 'Branchez d’abord une source dans la page Bibliothèque'}
-                onChange={setOfferToLibrary}
+                label="Activer (expérimental)"
+                checked={libraryEnabled}
+                title="Affiche l’onglet Bibliothèque, et permet d’y choisir une piste avec le « + » du jukebox"
+                onChange={setLibraryEnabled}
               />
+              <p className="text-xs text-gray-400">
+                Fonction en cours de développement : elle peut être incomplète ou changer.
+              </p>
+              {libraryEnabled && (
+                <Switch
+                  label="Proposer d'y ranger les pistes importées"
+                  checked={offerToLibrary && hasSources}
+                  disabled={!hasSources}
+                  title={hasSources ? 'À chaque import dans le jukebox, propose d’ajouter la piste à la bibliothèque si elle n’y est pas déjà' : 'Branchez d’abord une source dans la page Bibliothèque'}
+                  onChange={setOfferToLibrary}
+                />
+              )}
             </div>
 
             <div className="flex flex-col gap-3">

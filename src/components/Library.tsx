@@ -16,6 +16,7 @@ import PlaylistSettingsPanel, { isPlaylistTweaked } from './PlaylistSettingsPane
 import TooltipButton from './TooltipButton'
 import TracksLibraryOfferModal, { type OfferCandidate } from './TracksLibraryOfferModal'
 import TracksLibraryPicker from './TracksLibraryPicker'
+import Uploader from './Uploader'
 import { useLibraryPrefs } from '@/hooks/useLibraryPrefs'
 import { useTracksLibrary } from '@/hooks/useTracksLibrary'
 import { readAudioMeta } from '@/lib/audioMeta'
@@ -115,7 +116,7 @@ export default function Library({ onPlayAudio, onOpenImage }: LibraryProps) {
 
   // Option « proposer de ranger dans la bibliothèque » : la bibliothèque n'est
   // ouverte ici que si elle est active, pour savoir ce qu'elle connaît déjà (empreintes).
-  const { offerToLibrary } = useLibraryPrefs()
+  const { libraryEnabled, offerToLibrary } = useLibraryPrefs()
   const tracksLibrary = useTracksLibrary({ enabled: offerToLibrary })
   // Les empreintes connues, lues depuis une tâche asynchrone : un ref, tenu à jour par effet.
   const knownHashes = useRef(new Set<string>())
@@ -535,7 +536,8 @@ export default function Library({ onPlayAudio, onOpenImage }: LibraryProps) {
             {/* Le dépôt de fichiers sur une playlist a remplacé l'astuce du
                 préfixe « Playlist -- » ; le routage par nom reste géré, sans
                 être mis en avant. */}
-            {!gameMode && (
+            {!gameMode && !libraryEnabled && <Uploader onFileSelected={file => void addFiles([file])} />}
+            {!gameMode && libraryEnabled && (
               <TooltipButton
                 onClick={() => setPickerOpen(true)}
                 tooltip="Ajouter une piste depuis la bibliothèque ou un fichier"

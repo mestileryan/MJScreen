@@ -1,6 +1,7 @@
 'use client'
 
 import { Disc3, Library, Music } from 'lucide-react'
+import { useLibraryPrefs } from '@/hooks/useLibraryPrefs'
 import { publicUrl } from '@/lib/basePath'
 
 export type AppPage = 'jukebox' | 'library'
@@ -20,8 +21,14 @@ interface AppHeaderProps {
  * La page courante est une languette chanfreinée posée sur la ligne du bandeau,
  * comme l’intercalaire d’un classeur. Des liens en dur plutôt que `next/link` :
  * chaque page est une entrée de l’export statique.
+ *
+ * Sur le jukebox, les pages n’apparaissent que si la bibliothèque est activée dans le
+ * paramétrage : sinon il n’y a qu’une page, et rien à choisir.
  */
 export default function AppHeader({ current, className = '' }: AppHeaderProps) {
+  const { libraryEnabled } = useLibraryPrefs()
+  const showPages = libraryEnabled || current === 'library'
+
   return (
     // Collant : sur le jukebox, le lecteur latéral se cale juste dessous (voir CollapsibleSidebar).
     <header className={`sticky top-0 z-40 h-12 border-b border-white/10 bg-gray-900 ${className}`}>
@@ -35,7 +42,7 @@ export default function AppHeader({ current, className = '' }: AppHeaderProps) {
           </span>
         </a>
 
-        <nav aria-label="Pages" className="flex h-12 items-end">
+        {showPages && <nav aria-label="Pages" className="flex h-12 items-end">
           {ITEMS.map(({ page, href, label, icon: Icon }) =>
             page === current ? (
               <a
@@ -61,7 +68,7 @@ export default function AppHeader({ current, className = '' }: AppHeaderProps) {
               </a>
             ),
           )}
-        </nav>
+        </nav>}
       </div>
     </header>
   )

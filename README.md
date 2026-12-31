@@ -54,6 +54,10 @@ Les tests (`src/**/*.test.ts`) tournent sous Node : IndexedDB est imité par
 
 ## Bibliothèque de pistes
 
+**Expérimentale, masquée par défaut** : l'onglet, le sélecteur du « + » et la proposition de
+rangement n'apparaissent qu'après « Activer (expérimental) » dans la roue crantée (cookie
+`tracksLibraryEnabled`). L'adresse directe de la page reste accessible.
+
 Page autonome, servie sur `/MJScreen/trackslibrary/`. Une seule bibliothèque, faite de
 plusieurs **sources** : des dossiers de l'ordinateur aujourd'hui, Dropbox, Google Drive
 et OneDrive ensuite. La liste des pistes fusionne toutes les sources. Dans le jukebox, le
