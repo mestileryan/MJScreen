@@ -8,6 +8,9 @@ import type { TrackControls } from './TrackPlayer'
 import CollapsibleSidebar from './CollapsibleSidebar'
 // Modale d'import/export
 import SettingsModal from './SettingsModal'
+import ProjectsModal from './ProjectsModal'
+import ProjectsButton from './ProjectsButton'
+import ProjectReadOnlyBanner from './ProjectReadOnlyBanner'
 import WaveformProgressBadge from './WaveformProgressBadge'
 import { useCookieState, useCookieText } from '@/hooks/useCookieState'
 import { usePlayerQueue } from '@/hooks/usePlayerQueue'
@@ -15,6 +18,9 @@ import { usePresentationWindow } from '@/hooks/usePresentationWindow'
 import { useTrackLink } from '@/hooks/useTrackLink'
 import { useTooltip } from '@/hooks/useTooltip'
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs'
+import { useProjectSync } from '@/hooks/useProjectSync'
+import { markProjectChanged } from '@/lib/currentProject'
+import { useLibraryPrefs } from '@/hooks/useLibraryPrefs'
 import { useAppMode } from '@/hooks/useAppMode'
 import AppHeader from './AppHeader'
 import AppModeToggle from './AppModeToggle'
@@ -35,13 +41,16 @@ export default function Screen() {
   const { present, openViewer } = usePresentationWindow()
 
   const [showSettings, setShowSettings] = useState(false)
+  const [showProjects, setShowProjects] = useState(false)
+  const { libraryEnabled } = useLibraryPrefs()
+  const { status: syncStatus, syncNow } = useProjectSync(libraryEnabled)
   const [isPlayerCollapsed, setIsPlayerCollapsed] = useCookieState('playerCollapsed', false, {
     trueValue: 'true',
     falseValue: 'false',
   })
   const { layoutMaxWidth, lightMode } = useDisplayPrefs()
   // En mode jeu, le titre du projet ne s'édite plus.
-  const { gameMode } = useAppMode()
+  const { gameMode, readOnly } = useAppMode()
 
   // Le thème se pose sur <html> : la palette Tailwind est pilotée par des
   // variables CSS que `.light` redéfinit (voir globals.css). Le HTML pré-rendu
@@ -93,6 +102,8 @@ export default function Screen() {
     setShowForbiddenHint(false)
     // Vider le champ revient au titre par défaut.
     setProjectTitle(titleDraft.trim())
+    // Le titre est aussi le nom du projet enregistré.
+    if ((titleDraft.trim() || DEFAULT_PROJECT_TITLE) !== projectTitle) markProjectChanged()
   }
 
   // Registre des commandes des pistes en file. Il vit ici et non dans le lecteur :
@@ -236,8 +247,15 @@ export default function Screen() {
 
             {/* Planification / Jeu : la bascule vit dans l'en-tête, toujours
                 sous la main — c'est elle qui rend la configuration à l'interface. */}
-            <AppModeToggle />
+            <div className="flex shrink-0 items-center gap-2">
+              {libraryEnabled && (!gameMode || readOnly) && (
+                <ProjectsButton status={syncStatus} onClick={() => setShowProjects(true)} />
+              )}
+              <AppModeToggle />
+            </div>
           </div>
+
+          <ProjectReadOnlyBanner status={syncStatus} onOpenProjects={() => setShowProjects(true)} />
 
           <div className="space-y-6">
             <Library onPlayAudio={playAudio} onOpenImage={present} />
@@ -261,6 +279,16 @@ export default function Screen() {
           />
         </CollapsibleSidebar>
 
+        {showProjects && (
+          <ProjectsModal
+            syncStatus={syncStatus}
+            onClose={() => {
+              setShowProjects(false)
+              // La source a pu être rouverte dans la modale : la synchronisation reprend.
+              syncNow()
+            }}
+          />
+        )}
         <SettingsModal isOpen={showSettings} onClose={() => setShowSettings(false)} />
       </div>
     </div>

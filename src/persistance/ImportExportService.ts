@@ -207,7 +207,7 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
   'image/svg+xml': '.svg',
 }
 
-function mediaExtension(file: File): string {
+export function mediaExtension(file: Pick<Blob, 'type'>): string {
   const type = file.type.split(';')[0].trim().toLowerCase()
   return (
     AUDIO_EXTENSIONS[type] ??

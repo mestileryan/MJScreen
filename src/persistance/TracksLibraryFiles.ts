@@ -7,11 +7,16 @@ import type { StorageProvider } from '@/storage/StorageProvider'
  *   .mjlib/config.json        configuration
  *   .mjlib/index.json         métadonnées et tags des pistes
  *   .mjlib/sauvegardes/…      copies faites avant toute réécriture risquée
+ *   .mjlib/projets/…          projets (jukebox enregistrés), un fichier chacun
+ *   .mjlib/projets/….verrou   poste qui a le projet ouvert
+ *   .mjlib/images/…           images des projets, nommées par leur empreinte
  *   pistes/…                  fichiers audio ajoutés depuis l'outil
  */
 export const MJLIB_DIR = '.mjlib'
 export const LIBRARY_CONFIG_PATH = joinPath(MJLIB_DIR, 'config.json')
 export const LIBRARY_INDEX_PATH = joinPath(MJLIB_DIR, 'index.json')
+export const LIBRARY_PROJECTS_DIR = joinPath(MJLIB_DIR, 'projets')
+export const LIBRARY_IMAGES_DIR = joinPath(MJLIB_DIR, 'images')
 export const LIBRARY_BACKUP_DIR = joinPath(MJLIB_DIR, 'sauvegardes')
 
 /** Horodatage utilisable dans un nom de fichier sur tous les systèmes (pas de `:`). */

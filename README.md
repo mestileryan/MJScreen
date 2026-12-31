@@ -68,6 +68,20 @@ crantée, désactivée par défaut, grisée sans source) ouvre, à chaque import
 d'une piste inconnue de la bibliothèque (empreinte), une proposition de l'y ajouter avec
 nom, type, étiquettes et métadonnées pré-remplies.
 
+Un **projet** est le jukebox entier (playlists, réglages, pistes, images) enregistré dans une
+source, par le bouton « Projets » à côté du titre. Les pistes que la source n'a pas y sont
+copiées, les autres réutilisées (même empreinte) ; le fichier du projet ne contient que des
+réglages et des renvois. À l'ouverture, les pistes absentes du navigateur sont téléchargées
+et recopiées dans le jukebox, qui reste donc utilisable sans réseau. Une piste disparue de la
+source est cherchée dans les autres sources ouvertes. Un projet modifié depuis un autre poste
+n'est jamais écrasé sans confirmation.
+
+Une fois enregistré ou ouvert, le projet est **synchronisé automatiquement** : chaque changement
+est noté dans le navigateur puis envoyé quelques secondes après. Hors ligne, il attend, même si
+l'onglet est fermé ; au retour du réseau, seul le dernier état est envoyé. Un **seul poste à la
+fois** a la main sur un projet (`.mjlib/projets/<id>.verrou`, confirmé chaque minute, expiré après
+trois) : les autres sont en lecture seule, et peuvent la reprendre explicitement.
+
 Contrairement au jukebox, **aucune piste n'est stockée dans le navigateur**. Il ne retient
 que les sources branchées (IndexedDB, base `TracksSources` : handle du dossier, source
 par défaut). Tout le reste vit dans chaque source :
@@ -76,6 +90,8 @@ par défaut). Tout le reste vit dans chaque source :
 <racine de la source>/
   .mjlib/config.json     configuration (nom, identifiant, sorties réservées)
   .mjlib/index.json      métadonnées, tags et empreinte SHA-256 de chaque piste
+  .mjlib/projets/        projets enregistrés, un fichier JSON chacun
+  .mjlib/images/         images des projets, nommées par leur empreinte
   .mjlib/sauvegardes/    copies faites avant toute réécriture d'un fichier abîmé ou migré
   pistes/…               fichiers audio ajoutés depuis l'outil
 ```

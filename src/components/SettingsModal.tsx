@@ -17,6 +17,7 @@ import {
   saveProjectTitle,
   titleFromFileName,
 } from '@/lib/projectTitle'
+import { forgetCurrentProject } from '@/lib/currentProject'
 import ConfirmationModal from './ConfirmationModal'
 import { LAYOUT_WIDTH_CHOICES, useDisplayPrefs } from '@/hooks/useDisplayPrefs'
 
@@ -152,6 +153,8 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     setErrorMessage(null)
     try {
       setShowImportConfirmation(false)
+      // Avant l'import, pour que la synchronisation n'envoie pas ce contenu dans l'ancien projet.
+      forgetCurrentProject()
       await importLibrary(toImport)
       // Le nom du fichier redevient le titre du projet — y compris pour les
       // anciennes archives `library.mjszip`, dont l'extension est simplement ôtée.
@@ -168,6 +171,8 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     setErrorMessage(null)
     setShowClearConfirmation(false)
     try {
+      // Avant le vidage, pour que la synchronisation ne vide pas aussi le projet enregistré.
+      forgetCurrentProject()
       await clearLibrary()
       // Bibliothèque vide = projet neuf : le titre repart sur sa valeur par
       // défaut (une valeur vide y retombe). « Sauvegarder puis vider » exporte

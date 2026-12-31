@@ -6,4 +6,6 @@ export interface ImageDB {
   playlistId?: number | null;
   createdAt?: number;
   updatedAt?: number;
+  /** Empreinte SHA-256 du fichier, calculée au premier enregistrement du projet. Non indexée. */
+  hash?: string;
 }

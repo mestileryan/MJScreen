@@ -211,15 +211,20 @@ export async function addTrackFiles(library: TracksLibrary, files: File[], now =
       skipped.push(file)
       continue
     }
-    const path = await freePath(library.storage, joinPath(library.config.tracksDir, baseName(file.name)))
-    await library.storage.write(path, file)
-    // Taille et date telles que le prochain parcours les verra : sinon il croirait le fichier modifié.
-    const written = await library.storage.stat(path)
-    added.push(createIndexedTrack(path, written ?? file, now))
+    added.push(await copyTrackFile(library, file, now))
   }
   if (added.length === 0) return { library, added, skipped }
   const index = { ...library.index, tracks: [...library.index.tracks, ...added] }
   return { library: await saveTracksLibraryIndex(library, index), added, skipped }
+}
+
+/** Copie un fichier dans le dossier des pistes et décrit la piste, sans l’inscrire à l’index. */
+export async function copyTrackFile(library: TracksLibrary, file: File, now = new Date()): Promise<IndexedTrack> {
+  const path = await freePath(library.storage, joinPath(library.config.tracksDir, baseName(file.name)))
+  await library.storage.write(path, file)
+  // Taille et date telles que le prochain parcours les verra : sinon il croirait le fichier modifié.
+  const written = await library.storage.stat(path)
+  return createIndexedTrack(path, written ?? file, now)
 }
 
 /** Le chemin demandé s’il est libre, sinon « nom (2).ext », « nom (3).ext »… */

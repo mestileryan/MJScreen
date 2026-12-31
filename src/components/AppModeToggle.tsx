@@ -6,7 +6,7 @@ import { useAppMode } from '@/hooks/useAppMode'
 
 /** Bascule Planification / Jeu, sur le modèle de la bascule liste / grille. */
 export default function AppModeToggle() {
-  const { gameMode, setGameMode } = useAppMode()
+  const { gameMode, setGameMode, readOnly } = useAppMode()
 
   const segment = (active: boolean) =>
     `flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-colors ${
@@ -19,7 +19,8 @@ export default function AppModeToggle() {
         className={`${segment(!gameMode)} rounded-l-full`}
         onClick={() => setGameMode(false)}
         aria-pressed={!gameMode}
-        tooltip="Planification : organiser la bibliothèque, régler les pistes, importer"
+        aria-disabled={readOnly}
+        tooltip={readOnly ? 'Indisponible : le projet n’est pas modifiable sur ce poste' : 'Planification : organiser la bibliothèque, régler les pistes, importer'}
       >
         <Pencil className="h-4 w-4" />
         <span className="hidden sm:inline">Plan</span>

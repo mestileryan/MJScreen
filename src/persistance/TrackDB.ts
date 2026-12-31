@@ -27,6 +27,11 @@ export interface TrackDB {
    * Champ non indexé lui aussi : absent tant que la piste reste neutre.
    */
   effects?: TrackEffects;
+  /**
+   * Empreinte SHA-256 du fichier, calculée au premier enregistrement du projet
+   * dans la bibliothèque. Non indexée ; le fichier d'une piste ne change jamais.
+   */
+  hash?: string;
 }
 
 

@@ -127,6 +127,18 @@ async function completeCloudReturn(): Promise<CloudReturn> {
   }
 }
 
+/**
+ * Une source peut être ouverte par plusieurs composants à la fois (jukebox et modale
+ * des projets), chacun avec sa copie de l’index. Celui qui la modifie à fond prévient
+ * les autres : ils suspendent leurs travaux, puis la relisent.
+ */
+const sourceWork = new EventTarget()
+type SourceWorkDetail = { id: number; phase: 'start' | 'end' }
+
+export function announceSourceWork(id: number, phase: SourceWorkDetail['phase']): void {
+  sourceWork.dispatchEvent(new CustomEvent<SourceWorkDetail>('work', { detail: { id, phase } }))
+}
+
 /** Toutes les pistes des sources ouvertes, dans l’ordre des sources. */
 export function libraryTracks(sources: TracksSource[]): LibraryTrack[] {
   const all: LibraryTrack[] = []
@@ -391,6 +403,32 @@ export function useTracksLibrary({ enabled = true }: UseTracksLibraryOptions = {
     }
   }, [enabled, finishCloudConnection, openSource])
 
+  useEffect(() => {
+    const onWork = (event: Event) => {
+      const { id, phase } = (event as CustomEvent<SourceWorkDetail>).detail
+      if (!findSource(id)) return
+      if (phase === 'start') bump(id)
+      else void openSource(id)
+    }
+    sourceWork.addEventListener('work', onWork)
+    return () => sourceWork.removeEventListener('work', onWork)
+  }, [openSource])
+
+  /**
+   * Donne la main sur le stockage d’une source pour un travail qui peut réécrire son
+   * index. L’enrichissement en cours s’arrête, et la source est relue à la fin.
+   */
+  const withStorage = useCallback(async <T,>(id: number, action: (storage: StorageProvider) => Promise<T>): Promise<T> => {
+    const source = findSource(id)
+    if (!source) throw new Error('Source débranchée.')
+    announceSourceWork(id, 'start')
+    try {
+      return await action(source.storage)
+    } finally {
+      announceSourceWork(id, 'end')
+    }
+  }, [])
+
   const run = useCallback(async (action: () => Promise<void>) => {
     setNotice(null)
     try {
@@ -606,6 +644,7 @@ export function useTracksLibrary({ enabled = true }: UseTracksLibraryOptions = {
     removeMissing,
     editTrack,
     deleteTrack: deleteTrackAction,
+    withStorage,
   }
 }
 
@@ -619,8 +658,13 @@ function toSource(row: StoredTracksSource, status: SourceStatus): TracksSource {
   return { ...base, kind: row.kind, label: `${CLOUD_LABELS[row.kind]} · ${row.account.label}`, storage, account: row.account }
 }
 
+/** Le stockage d’une source mémorisée, sans ouvrir la bibliothèque. */
+export function storageFor(row: StoredTracksSource): StorageProvider {
+  return row.kind === 'local' ? new LocalFolderProvider(row.handle) : createCloudStorage(row.kind, row.account.label)
+}
+
 /** Traduit une erreur en message courant ; le texte brut reste disponible dans `details`. */
-function describeError(error: unknown): UserMessage {
+export function describeError(error: unknown): UserMessage {
   const details = error instanceof Error ? `${error.name} : ${error.message}` : String(error)
   if (error instanceof NotConnectedError) {
     return { text: 'Le compte n’est plus connecté. Reconnectez-le pour continuer.', details }

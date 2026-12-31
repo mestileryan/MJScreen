@@ -48,9 +48,10 @@ export function reconcileIndex(
     }
     byPath.delete(track.path)
     if (file.size === track.size && file.lastModified === track.lastModified) return track
-    // Le fichier a été remplacé : la durée connue ne vaut plus, les tags restent.
+    // Le fichier a été remplacé : durée et empreinte connues ne valent plus, les tags restent.
     const changed: IndexedTrack = { ...track, size: file.size, lastModified: file.lastModified }
     delete changed.duration
+    delete changed.hash
     report.changed.push(changed)
     return changed
   })
